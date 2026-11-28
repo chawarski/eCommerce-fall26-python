@@ -12,11 +12,13 @@ class Product:
     quantity: int
 
     #Optional product info
-    Sku: Optional[str] = None
-    Description: Optional[str] = None
-    Image: Optional[str] = None
+    id: Optional[int] = None
+    sku: Optional[str] = None
+    description: Optional[str] = None
+    image: Optional[bytes] = None
 
 #Runs when product is created
-def __post_init__(self)-> None:
+    def __post_init__(self) -> None:
+        pass
 
 #Not Done Yet Currently Still Working on it
