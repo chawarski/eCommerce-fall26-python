@@ -28,3 +28,8 @@ Need a flask server with a local webpage to interact with SQL server for DB
 | -- | -- | -- | --| -- | -- | -- | -- |
 | 0 | GPU | nVidia RTX 5090 | G-RTX-5090 | GeForce RTX 5090 32GB GDDR7 PCI Express 5.0 ATX Graphics Card 32GD | img | $6500 | 10 |
 | 1 | phone | Apple iPhone Duo | IP-DUO-256 | iPhone Duo 256GB Night Sky | img | $1999 | 10 |
+
+
+#Brayden
+-Home Page (Working on Boot)
+-Implementation to my product class with database/sql
