@@ -17,8 +17,21 @@ class Product:
     description: Optional[str] = None
     image: Optional[bytes] = None
 
-#Runs when product is created
+    # Runs when a product is created
     def __post_init__(self) -> None:
-        pass
 
-#Not Done Yet Currently Still Working on it
+        # Validates category
+        if not self.category.strip():
+            raise ValueError("Category cannot be empty")
+
+        # Validates product name
+        if not self.name.strip():
+            raise ValueError("Product name cannot be empty")
+
+        # Validates product price
+        if self.price < Decimal("0.00"):
+            raise ValueError("Price cannot be negative")
+
+        # Validates product quantity
+        if self.quantity < 0:
+            raise ValueError("Quantity cannot be negative")
