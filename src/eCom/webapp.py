@@ -1,15 +1,27 @@
 from flask import Flask, render_template, request
 import pandas as pd
 from sqlalchemy import create_engine
+from . import database
+from sqlalchemy.engine import URL
 
-DB_NAME = "eCom_inventory"
-USER = "root"
-PASSWORD = "chargerhorse"
+#DB_NAME = "eCom_inventory"
+#USER = "root"
+#PASSWORD = "chargerhorse" (Not Needed anymore can we delete)
 
 app = Flask (__name__)
 # Create a SQLAlchemy engine using the mysql+pymysql dialect
-# Format: mysql+pymysql://username:password@host:port/database_name
-engine = create_engine(f"mysql+pymysql://{USER}:{PASSWORD}@localhost:3306/{DB_NAME}")
+# CHANGED: Uses the local MySQL password from database.py
+# instead of storing database credentials in multiple files.
+engine = create_engine(
+    URL.create(
+        "mysql+pymysql",
+        username=database.USER,
+        password=database.get_password(),
+        host="localhost",
+        port=3306,
+        database=database.DB_NAME
+    )
+)
 
 
 
