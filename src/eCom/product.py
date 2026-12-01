@@ -36,12 +36,13 @@ class Product:
         if self.quantity < 0:
             raise ValueError("Quantity cannot be negative")
 
-#Determines whether a product is in stock
-@property
-def in_stock(self) -> bool:
-    return self.quantity > 0
-#Calculates the total value of the product based on price and Inventory
-@property
-def inventory_value(self) -> Decimal:
-    return self.price * self.quantity
+    # Determines whether a product is in stock
+    @property
+    def in_stock(self) -> bool:
+        return self.quantity > 0
+
+    # Calculates the total value of inventory
+    @property
+    def inventory_value(self) -> Decimal:
+        return self.price * self.quantity
 
