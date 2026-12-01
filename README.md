@@ -29,7 +29,38 @@ Need a flask server with a local webpage to interact with SQL server for DB
 | 0 | GPU | nVidia RTX 5090 | G-RTX-5090 | GeForce RTX 5090 32GB GDDR7 PCI Express 5.0 ATX Graphics Card 32GD | img | $6500 | 10 |
 | 1 | phone | Apple iPhone Duo | IP-DUO-256 | iPhone Duo 256GB Night Sky | img | $1999 | 10 |
 
+##Database Setup
 
-#Brayden
--Home Page (Working on Boot)
--Implementation to my product class with database/sql
+Install MySQL Server and make sure it is running locally. Install the required Python dependencies:
+
+bash
+pip install flask pymysql pandas sqlalchemy
+
+Configure your local MySQL password using PowerShell:
+
+powershell
+$securePassword = Read-Host "MySQL password" -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+
+The password must be configured whenever a new terminal is opened.
+
+Initialize the database from the repository root:
+
+bash
+cd src
+python -m eCom.setup_database
+
+This creates the database and products table, imports inventory from the CSV, and prevents duplicate entries without deleting existing inventory.
+
+Run the application:
+
+bash
+python -m eCom
+
+Access the website at http://127.0.0.1:5000.
+To run the Product class unit tests:
+
+bash
+python -m unittest test_product -v
+
+Note: MySQL must be running on localhost using port 3306 and the root username.
