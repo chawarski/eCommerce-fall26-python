@@ -17,8 +17,8 @@ def main() -> None:
         if database.createInventory():
             print("Successfully populated database with products")
 
-    df = database.getDFfromSQL()
-    print(df.head())
+    # df = database.getDFfromSQL()
+    # print(df.head())
 
     # do something with the DataFrame object
 

@@ -33,6 +33,9 @@ def createDB() -> bool:
 
             #CHANGED: Removed DROP DATABASE to prevent deletion
             #of existing products and inventory information.
+            
+            # Keep drop table for debug, comment out as needed
+            # cursor.execute("DROP TABLE IF EXISTS products;")
 
             #Create the database (IF NOT EXISTS prevents errors if it already exists)
             cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{DB_NAME}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
@@ -83,15 +86,11 @@ def createInventory() -> bool:
         with inventory_file.open(encoding="utf-8", newline="") as file:
             reader = csv.reader(file)
             next(reader)
-            row_data = [tuple(row) for row in reader if row]
+            row_data = [row for row in reader if row]
 
         with connection.cursor() as cursor:
             cursor.execute(f"USE `{DB_NAME}`;")
-
-            # Optional: Load raw image bytes if using MEDIUMBLOB (or pass a string path/URL if using VARCHAR)
-            # with open("product_image.jpg", "rb") as img_file:
-            #     image_data = img_file.read()
-
+            cursor.execute("TRUNCATE TABLE products;")  # need this for when there are changes made in product data
             sql = """
                 INSERT INTO products (category, name, sku, description, price, quantity, image)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -109,6 +108,13 @@ def createInventory() -> bool:
                 #Skip existing products to preserve inventory
                 if cursor.fetchone() is not None:
                     continue
+
+                # Optional: Load raw image bytes using MEDIUMBLOB
+                if row[0] == "GPUs":
+                    image_path = (Path(__file__).resolve().parent / "images" / "products" / "generic_gpu.jpg")
+                    with open(image_path, "rb") as image_file:
+                        image_data = image_file.read()
+                    row[6] = image_data
 
                 cursor.execute(sql, row)
                 print(f"Product inserted with ID: {cursor.lastrowid}")
@@ -152,7 +158,7 @@ def getDFfromSQL() -> pd.DataFrame:
     engine = create_engine(url)
 
     #Read table or run a custom SQL query
-    query = "SELECT id, category, name, sku, description, price, quantity FROM products"
+    query = "SELECT id, category, name, sku, description, price, quantity, image FROM products"
 
     try:
         df = pd.read_sql(query, con=engine)

@@ -3,10 +3,10 @@ import pandas as pd
 from sqlalchemy import create_engine
 from . import database
 from sqlalchemy.engine import URL
+import base64
 
 #DB_NAME = "eCom_inventory"
 #USER = "root"
-#PASSWORD = "chargerhorse" (Not Needed anymore can we delete)
 
 app = Flask (__name__)
 # Create a SQLAlchemy engine using the mysql+pymysql dialect
@@ -33,12 +33,12 @@ def index():
     # Category filtering, using the nav buttons, if there is a category request
     category = request.args.get("category")
     if category:
-        query = "SELECT id, category, name, sku, description, image, price, quantity FROM products WHERE category = %(cat)s"
+        query = "SELECT id, category, name, sku, description, price, quantity, image FROM products WHERE category = %(cat)s"
         df = pd.read_sql(query, con=engine, params={"cat": category})
 
     params = {}
     query = """
-        SELECT id, category, name, sku, description, image, price, quantity
+        SELECT id, category, name, sku, description, price, quantity, image
         FROM products
         WHERE 1=1
     """
@@ -53,6 +53,13 @@ def index():
 
     df = pd.read_sql(query, con=engine, params=params)
     products = df.to_dict(orient="records")
+
+    for item in products:
+        image = item["image"]
+        item["image"] = (
+            "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
+            if image else None
+        )
     return render_template("index.html", products=products, search_query=search_query)
     # add "Go to Cart" button
 
