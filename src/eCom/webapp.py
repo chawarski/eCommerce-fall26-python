@@ -30,19 +30,25 @@ def index():
     # Search
     search_query = request.args.get("query", "").strip()
 
-    # Category filtering, using the nav buttons, if there is a category request
-    category = request.args.get("category")
-    if category:
-        query = "SELECT id, category, name, sku, description, price, quantity, image FROM products WHERE category = %(cat)s"
-        df = pd.read_sql(query, con=engine, params={"cat": category})
+    # Check if the sort by price switch is checked
+    sort_by_price = "sort_price" in request.args
 
+    # If there is Category filtering, using the nav buttons, filter by category
+    category = request.args.get("category", "").strip()
+
+    # Defualt to All
     params = {}
     query = """
         SELECT id, category, name, sku, description, price, quantity, image
         FROM products
         WHERE 1=1
     """
-    # If there is a search request
+    
+    if category:
+        query += " AND category = %(cat)s"
+        params["cat"] = category
+
+    # If there is a search request, filter by search
     if search_query:
         query += """
             AND (name LIKE %(search)s
@@ -50,17 +56,21 @@ def index():
                 OR description LIKE %(search)s)
         """
         params["search"] = f"%{search_query}%"
-
+        
     df = pd.read_sql(query, con=engine, params=params)
     products = df.to_dict(orient="records")
 
+    # Apply sorting if the checkbox was checked
+    if sort_by_price:
+        products = sorted(products, key=lambda item: item["price"])
+    # For every item we need to convert from the blob format in DB to a usable image
     for item in products:
         image = item["image"]
         item["image"] = (
             "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
             if image else None
         )
-    return render_template("index.html", products=products, search_query=search_query)
+    return render_template("index.html", products=products, sort_by_price=sort_by_price, search_query=search_query, category=category)
     # add "Go to Cart" button
 
 @app.route("/cart")

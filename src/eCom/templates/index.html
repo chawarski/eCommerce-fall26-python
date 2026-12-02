@@ -5,6 +5,10 @@
 {% block content %}
   <!-- Form element on top that contains Search Input and responds to Search Button -->
   <form action="{{ url_for('index') }}" method="GET" class="mb-4">
+    {% if category %}
+      <input type="hidden" name="category" value="{{ category }}">
+    {% endif %}
+    
     <div class="container d-flex justify-content-between align-items-center">
       <h1>Search</h1>
       <!-- Input box, "query" links to webapp.py-->
@@ -17,6 +21,19 @@
       >
       <button type="submit" class="btn btn-dark">Search</button>
     </div>
+    <div class="form-field">
+  <div class="switch theme-accent">
+      <input 
+        type="checkbox" 
+        value="" 
+        id="switchMdLabel" 
+        role="switch" 
+        switch name="sort_price"
+        onchange="this.form.submit()"
+        {% if sort_by_price %}checked{% endif %}>
+    </div>
+    <label for="switchMdLabel">Sort by Price</label>
+  </div>
     <div class="row row-cols-1 row-cols-md-3 g-4">
   </form>
     {% for item in products %}
