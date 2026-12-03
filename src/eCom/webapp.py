@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request
+
+from flask import Flask, render_template, request, redirect, url_for, session
 import pandas as pd
 from sqlalchemy import create_engine
 from . import database
@@ -43,12 +44,13 @@ def index():
         FROM products
         WHERE 1=1
     """
-    
+
+    # If there is a category request, add sql category line
     if category:
         query += " AND category = %(cat)s"
         params["cat"] = category
 
-    # If there is a search request, filter by search
+    # If there is a search request, add sql query lines
     if search_query:
         query += """
             AND (name LIKE %(search)s
@@ -73,14 +75,6 @@ def index():
     return render_template("index.html", products=products, sort_by_price=sort_by_price, search_query=search_query, category=category)
     # add "Go to Cart" button
 
-@app.route("/cart")
-def cart():
-    # get shopping cart mini-DB and items in cart
-    # Clicking on "add to cart" in catalog will add items to cart DB
-    # cart needs buttons to change quantity/ delete items, responds to POST 
-    #   return render_template("cart.html", products=items)
-    return f"<h1> Create Shopping Cart </h1> <p> <h2> cool </h2>"
-
 @app.route("/admin")
 def admin():
     # display current inventory in verbose (editable) table
@@ -89,6 +83,100 @@ def admin():
     #   return render_template("admin.html", products=products)
     return f"<h1> Create Inventory Management Page </h1> <p> <h2> cool </h2>"
 
+
+import base64
+import pandas as pd
+from flask import Flask, render_template, request, redirect, url_for, session
+
+# Make sure app.secret_key is set so Flask sessions work
+app.secret_key = "your-secret-key-here"
+
+
+@app.route("/cart")
+def cart():
+    # Session stores cart as {"1": 2, "5": 1} (product_id: quantity)
+    cart = session.get("cart", {})
+    cart_items = []
+    subtotal = 0.0
+
+    if cart:
+        product_ids = [int(pid) for pid in cart.keys()]
+        placeholders = ", ".join([f"%(id_{i})s" for i in range(len(product_ids))])
+        params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
+
+        query = f"""
+            SELECT id, name, sku, price, quantity, image
+            FROM products
+            WHERE id IN ({placeholders})
+        """
+        df = pd.read_sql(query, con=engine, params=params)
+
+        for item in df.to_dict(orient="records"):
+            pid_str = str(item["id"])
+            cart_qty = cart.get(pid_str, 1)
+            price = float(item["price"] or 0)
+            item_subtotal = price * cart_qty
+            subtotal += item_subtotal
+
+            image = item["image"]
+            item["image"] = (
+                "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
+                if image else None
+            )
+            item["cart_qty"] = cart_qty
+            item["subtotal"] = item_subtotal
+            cart_items.append(item)
+
+    tax = subtotal * 0.08
+    total = subtotal + tax
+
+    return render_template(
+        "cart.html",
+        cart_items=cart_items,
+        subtotal=subtotal,
+        tax=tax,
+        total=total
+    )
+
+
+@app.route("/cart/add/<int:product_id>", methods=["POST"])
+def add_to_cart(product_id):
+    cart = session.get("cart", {})
+    pid_str = str(product_id)
+    qty = int(request.form.get("quantity", 1))
+
+    cart[pid_str] = cart.get(pid_str, 0) + qty
+    session["cart"] = cart
+    return redirect(url_for("cart"))
+
+
+@app.route("/cart/update/<int:product_id>", methods=["POST"])
+def update_cart(product_id):
+    cart = session.get("cart", {})
+    pid_str = str(product_id)
+    qty = int(request.form.get("quantity", 1))
+
+    if qty > 0:
+        cart[pid_str] = qty
+    else:
+        cart.pop(pid_str, None)
+
+    session["cart"] = cart
+    return redirect(url_for("cart"))
+
+
+@app.route("/cart/remove/<int:product_id>", methods=["POST"])
+def remove_from_cart(product_id):
+    cart = session.get("cart", {})
+    cart.pop(str(product_id), None)
+    session["cart"] = cart
+    return redirect(url_for("cart"))
+
+
+@app.route("/checkout", methods=["POST"])
+def checkout():
+    session.pop("cart", None)
+    return redirect(url_for("index"))
 # @app.route("/")
 # def homepage():
 #     return "Hello World!!"
