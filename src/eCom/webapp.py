@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request
+import os
 import pandas as pd
 from sqlalchemy import create_engine
 
@@ -10,6 +11,13 @@ app = Flask (__name__)
 # Create a SQLAlchemy engine using the mysql+pymysql dialect
 # Format: mysql+pymysql://username:password@host:port/database_name
 engine = create_engine(f"mysql+pymysql://{USER}:{PASSWORD}@localhost:3306/{DB_NAME}")
+def clean_image(value):
+    """Return just the filename, whether the DB gave bytes, a path, or nothing."""
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="ignore")
+    if value is None or pd.isna(value) or not str(value).strip():
+        return None
+    return os.path.basename(str(value).strip())
 
 
 
@@ -24,6 +32,8 @@ def index():
         df = pd.read_sql(query, con=engine)
 
     products = df.to_dict(orient="records")
+    for p in products:
+        p["image"] = clean_image(p["image"])
     return render_template("index.html", products=products)
     # add "Go to Cart" button
 
