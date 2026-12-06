@@ -1,7 +1,7 @@
 
 from flask import Flask, render_template, request, redirect, url_for, session
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from . import database
 from sqlalchemy.engine import URL
 import base64
@@ -89,7 +89,7 @@ import pandas as pd
 from flask import Flask, render_template, request, redirect, url_for, session
 
 # Make sure app.secret_key is set so Flask sessions work
-app.secret_key = "your-secret-key-here"
+app.secret_key = "cart-secret-key"
 
 
 @app.route("/cart")
@@ -127,7 +127,7 @@ def cart():
             item["subtotal"] = item_subtotal
             cart_items.append(item)
 
-    tax = subtotal * 0.08
+    tax = subtotal * 0.06
     total = subtotal + tax
 
     return render_template(
@@ -175,6 +175,47 @@ def remove_from_cart(product_id):
 
 @app.route("/checkout", methods=["POST"])
 def checkout():
+    cart = session.get("cart", {})
+    product_ids = [int(pid) for pid in cart.keys()]
+    product_ids = [1, 4, 9, 12]
+
+    if product_ids:
+        # Build placeholders like: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
+        placeholders = ", ".join([f"%(id_{i})s" for i in range(len(product_ids))])
+        params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
+
+        query = f"""
+            SELECT id, category, name, sku, description, price, quantity, image
+            FROM products
+            WHERE id IN ({placeholders})
+        """
+        df = pd.read_sql(query, con=engine, params=params)
+
+        # Ensure cart keys match the integer type of df["id"]
+        cart_counts = {int(pid): int(qty) for pid, qty in cart.items()}
+
+        # Map each row's 'id' to its count in the cart (defaulting to 0 if not in cart)
+        df["quantity"] = df["quantity"] - df["id"].map(cart_counts).fillna(0).astype(int)
+
+        # Optional: Prevent negative inventory
+        df["quantity"] = df["quantity"].clip(lower=0)
+
+        print(df)
+
+        # Prepare the updated id and quantity pairs from your DataFrame
+        updates = [
+            {"id": int(row["id"]), "quantity": int(row["quantity"])}
+            for _, row in df.iterrows()
+        ]
+
+        if updates:
+            # engine.begin() automatically commits (saves) the transaction when finished
+            with engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE products SET quantity = :quantity WHERE id = :id"),
+                    updates
+                )
+        
     session.pop("cart", None)
     return redirect(url_for("index"))
 # @app.route("/")

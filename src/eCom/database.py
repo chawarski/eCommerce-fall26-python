@@ -109,13 +109,22 @@ def createInventory() -> bool:
                 if cursor.fetchone() is not None:
                     continue
 
-                # Optional: Load raw image bytes using MEDIUMBLOB
+                # Load image into MEDIUMBLOB column, defualting to missing image
+                category_image = "missing_image.jpg"
                 if row[0] == "GPUs":
-                    image_path = (Path(__file__).resolve().parent / "images" / "products" / "generic_gpu.jpg")
-                    with open(image_path, "rb") as image_file:
-                        image_data = image_file.read()
+                   category_image = "generic_gpu.jpg"
+                if row[0] == "RAM":
+                    category_image = "generic_RAM.jpg"
+                if row[0] == "Cellphones":
+                    category_image = "generic_phone.jpg"
+                if row[0] == "Accessories":
+                    category_image = "generic_accessories.jpg"
+                    
+                image_path = (Path(__file__).resolve().parent / "images" / "products" / category_image)                  
+                with open(image_path, "rb") as image_file:
+                    image_data = image_file.read()
                     row[6] = image_data
-
+                
                 cursor.execute(sql, row)
                 print(f"Product inserted with ID: {cursor.lastrowid}")
 
@@ -162,7 +171,6 @@ def getDFfromSQL() -> pd.DataFrame:
 
     try:
         df = pd.read_sql(query, con=engine)
-
         #print(df.head())
         return df
 
