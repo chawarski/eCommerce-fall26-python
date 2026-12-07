@@ -1,6 +1,8 @@
 
 from decimal import Decimal, InvalidOperation
+import logging
 from pathlib import Path
+from logging.handlers import RotatingFileHandler
 
 from flask import Flask, flash, render_template, request, redirect, url_for, session
 import pandas as pd
@@ -14,6 +16,28 @@ import base64
 #USER = "root"
 
 app = Flask (__name__)
+LOG_FILE = Path(__file__).resolve().parents[2] / "logs" / "product_deletions.log"
+LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+deletion_logger = logging.getLogger("eCom.product_deletions")
+deletion_logger.setLevel(logging.INFO)
+deletion_logger.propagate = False
+if not any(
+    isinstance(handler, RotatingFileHandler)
+    and Path(handler.baseFilename) == LOG_FILE
+    for handler in deletion_logger.handlers
+):
+    log_handler = RotatingFileHandler(
+        LOG_FILE,
+        maxBytes=1_000_000,
+        backupCount=5,
+        encoding="utf-8",
+    )
+    log_handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(message)s")
+    )
+    deletion_logger.addHandler(log_handler)
+
 # Create a SQLAlchemy engine using the mysql+pymysql dialect
 # CHANGED: Uses the local MySQL password from database.py
 # instead of storing database credentials in multiple files.
@@ -82,6 +106,7 @@ def admin():
     return _render_admin()
 
 
+# Reuse the page renderer on validation errors so the submitted values remain editable.
 def _render_admin(new_product=None, status=200):
     query = """
         SELECT id, category, name, sku, description, price, quantity
@@ -114,6 +139,7 @@ def add_product():
     if not category or not name:
         flash("Category and product name are required.", "danger")
         return _render_admin(request.form, 400)
+    # Keep these limits aligned with the products table's MySQL column definitions.
     if (
         len(category) > 50
         or len(name) > 50
@@ -141,6 +167,7 @@ def add_product():
         )
         return _render_admin(request.form, 400)
 
+    # New rows need an image for the storefront, so use the bundled fallback.
     image = (
         Path(__file__).resolve().parent
         / "images"
@@ -224,6 +251,76 @@ def update_product(product_id):
         return redirect(url_for("admin"))
 
     flash("Product updated.", "success")
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/delete/<int:product_id>", methods=["POST"])
+def delete_product(product_id):
+    reason = request.form.get("reason", "").strip()
+    if not reason:
+        flash("Provide a reason before deleting a product.", "danger")
+        return redirect(url_for("admin"))
+    if len(reason) > 500:
+        flash("Deletion reason must be 500 characters or fewer.", "danger")
+        return redirect(url_for("admin"))
+
+    # Create this idempotently so existing databases need no destructive reseeding.
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE IF NOT EXISTS product_deletion_log (
+                log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                product_id INT NOT NULL,
+                category VARCHAR(50) NOT NULL,
+                name VARCHAR(50),
+                sku VARCHAR(100),
+                price DECIMAL(10, 2) NOT NULL,
+                quantity INT NOT NULL,
+                reason VARCHAR(500) NOT NULL,
+                deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+
+    with engine.begin() as connection:
+        product = connection.execute(
+            text("""
+                SELECT id, category, name, sku, price, quantity
+                FROM products
+                WHERE id = :id
+                FOR UPDATE
+            """),
+            {"id": product_id},
+        ).mappings().first()
+
+        if product is not None:
+            connection.execute(
+                text("""
+                    INSERT INTO product_deletion_log
+                        (product_id, category, name, sku, price, quantity, reason)
+                    VALUES
+                        (:id, :category, :name, :sku, :price, :quantity, :reason)
+                """),
+                {**product, "reason": reason},
+            )
+            connection.execute(
+                text("DELETE FROM products WHERE id = :id"),
+                {"id": product_id},
+            )
+
+    if product is None:
+        flash("Product not found; nothing was deleted.", "warning")
+    else:
+        deletion_logger.info(
+            "Deleted product id=%s category=%r name=%r sku=%r price=%s "
+            "quantity=%s reason=%r",
+            product["id"],
+            product["category"],
+            product["name"],
+            product["sku"],
+            product["price"],
+            product["quantity"],
+            reason,
+        )
+        flash("Product deleted and reason logged.", "success")
     return redirect(url_for("admin"))
 
 

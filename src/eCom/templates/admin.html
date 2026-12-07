@@ -90,6 +90,7 @@
         </tr>
       </thead>
       <tbody>
+        {# Associate each control with its row's form so Save submits only that product. #}
         {% for product in products %}
           {% set form_id = "update-product-" ~ product.id %}
           <tr>
@@ -126,6 +127,16 @@
               <form id="{{ form_id }}" method="POST"
                     action="{{ url_for('update_product', product_id=product.id) }}"></form>
               <button form="{{ form_id }}" class="btn btn-sm btn-primary" type="submit">Save</button>
+              <form class="mt-2" method="POST"
+                    action="{{ url_for('delete_product', product_id=product.id) }}">
+                <label class="form-label small mb-1" for="delete-reason-{{ product.id }}">
+                  Deletion reason
+                </label>
+                <input class="form-control form-control-sm mb-2"
+                       id="delete-reason-{{ product.id }}" name="reason" type="text"
+                       maxlength="500" required>
+                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+              </form>
             </td>
           </tr>
         {% else %}
