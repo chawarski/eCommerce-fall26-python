@@ -24,8 +24,6 @@ engine = create_engine(
     )
 )
 
-
-
 @app.route("/")
 def index():
     # Search
@@ -177,7 +175,6 @@ def remove_from_cart(product_id):
 def checkout():
     cart = session.get("cart", {})
     product_ids = [int(pid) for pid in cart.keys()]
-    product_ids = [1, 4, 9, 12]
 
     if product_ids:
         # Build placeholders like: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
@@ -185,7 +182,7 @@ def checkout():
         params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
 
         query = f"""
-            SELECT id, category, name, sku, description, price, quantity, image
+            SELECT id, category, name, sku, description, price, quantity
             FROM products
             WHERE id IN ({placeholders})
         """
@@ -202,14 +199,14 @@ def checkout():
 
         print(df)
 
-        # Prepare the updated id and quantity pairs from your DataFrame
+        # Prepare the updated id and quantity pairs
         updates = [
             {"id": int(row["id"]), "quantity": int(row["quantity"])}
             for _, row in df.iterrows()
         ]
 
         if updates:
-            # engine.begin() automatically commits (saves) the transaction when finished
+            # engine.begin() automatically commits the transaction when finished
             with engine.begin() as connection:
                 connection.execute(
                     text("UPDATE products SET quantity = :quantity WHERE id = :id"),
