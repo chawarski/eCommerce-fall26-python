@@ -177,7 +177,6 @@ def remove_from_cart(product_id):
 def checkout():
     cart = session.get("cart", {})
     product_ids = [int(pid) for pid in cart.keys()]
-    product_ids = [1, 4, 9, 12]
 
     if product_ids:
         # Build placeholders like: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
