@@ -1,5 +1,6 @@
 
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from flask import Flask, flash, render_template, request, redirect, url_for, session
 import pandas as pd
@@ -78,10 +79,10 @@ def index():
 
 @app.route("/admin")
 def admin():
-    # display current inventory in verbose (editable) table
-    # SCRUD capability: Search-Create-Read-Update-Delete
-    # 
-    #   return render_template("admin.html", products=products)
+    return _render_admin()
+
+
+def _render_admin(new_product=None, status=200):
     query = """
         SELECT id, category, name, sku, description, price, quantity
         FROM products
@@ -89,8 +90,89 @@ def admin():
     df = pd.read_sql(query, con=engine)
     products = df.to_dict(orient="records")
 
-    return render_template("admin.html", products = products)
-    #return f"<h1> Create Inventory Management Page </h1> <p> <h2> cool </h2>"
+    return render_template(
+        "admin.html",
+        products=products,
+        new_product=new_product or {},
+    ), status
+
+
+@app.route("/admin/add", methods=["POST"])
+def add_product():
+    category = request.form.get("category", "").strip()
+    name = request.form.get("name", "").strip()
+    sku = request.form.get("sku", "").strip() or None
+    description = request.form.get("description", "").strip() or None
+
+    try:
+        price = Decimal(request.form.get("price", ""))
+        quantity = int(request.form.get("quantity", ""))
+    except (InvalidOperation, ValueError):
+        flash("Enter a valid price and whole-number quantity.", "danger")
+        return _render_admin(request.form, 400)
+
+    if not category or not name:
+        flash("Category and product name are required.", "danger")
+        return _render_admin(request.form, 400)
+    if (
+        len(category) > 50
+        or len(name) > 50
+        or (sku and len(sku) > 100)
+        or (description and len(description.encode("utf-8")) > 65535)
+    ):
+        flash(
+            "Category and name must be at most 50 characters, SKU at most 100, "
+            "and description at most 65,535 bytes.",
+            "danger",
+        )
+        return _render_admin(request.form, 400)
+    if (
+        not price.is_finite()
+        or price < 0
+        or price > Decimal("99999999.99")
+        or price.as_tuple().exponent < -2
+        or quantity < 0
+        or quantity > 2147483647
+    ):
+        flash(
+            "Price must be from 0 to 99,999,999.99 (up to 2 decimals) and "
+            "quantity from 0 to 2,147,483,647.",
+            "danger",
+        )
+        return _render_admin(request.form, 400)
+
+    image = (
+        Path(__file__).resolve().parent
+        / "images"
+        / "products"
+        / "missing_image.jpg"
+    ).read_bytes()
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    INSERT INTO products
+                        (category, name, sku, description, price, quantity, image)
+                    VALUES
+                        (:category, :name, :sku, :description, :price, :quantity, :image)
+                """),
+                {
+                    "category": category,
+                    "name": name,
+                    "sku": sku,
+                    "description": description,
+                    "price": price,
+                    "quantity": quantity,
+                    "image": image,
+                },
+            )
+    except IntegrityError:
+        flash("That product name or SKU is already in use.", "danger")
+        return _render_admin(request.form, 400)
+
+    flash("Product added.", "success")
+    return redirect(url_for("admin"))
 
 
 @app.route("/admin/update/<int:product_id>", methods=["POST"])
