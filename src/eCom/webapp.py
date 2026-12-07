@@ -1,7 +1,10 @@
 
-from flask import Flask, render_template, request, redirect, url_for, session
+from decimal import Decimal, InvalidOperation
+
+from flask import Flask, flash, render_template, request, redirect, url_for, session
 import pandas as pd
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 from . import database
 from sqlalchemy.engine import URL
 import base64
@@ -79,7 +82,67 @@ def admin():
     # SCRUD capability: Search-Create-Read-Update-Delete
     # 
     #   return render_template("admin.html", products=products)
-    return f"<h1> Create Inventory Management Page </h1> <p> <h2> cool </h2>"
+    query = """
+        SELECT id, category, name, sku, description, price, quantity
+        FROM products
+    """
+    df = pd.read_sql(query, con=engine)
+    products = df.to_dict(orient="records")
+
+    return render_template("admin.html", products = products)
+    #return f"<h1> Create Inventory Management Page </h1> <p> <h2> cool </h2>"
+
+
+@app.route("/admin/update/<int:product_id>", methods=["POST"])
+def update_product(product_id):
+    category = request.form.get("category", "").strip()
+    name = request.form.get("name", "").strip()
+    sku = request.form.get("sku", "").strip() or None
+    description = request.form.get("description", "").strip() or None
+
+    try:
+        price = Decimal(request.form.get("price", ""))
+        quantity = int(request.form.get("quantity", ""))
+    except (InvalidOperation, ValueError):
+        flash("Enter a valid price and whole-number quantity.", "danger")
+        return redirect(url_for("admin"))
+
+    if not category or not name:
+        flash("Category and product name are required.", "danger")
+        return redirect(url_for("admin"))
+    if not price.is_finite() or price < 0 or quantity < 0:
+        flash("Price and quantity must be non-negative values.", "danger")
+        return redirect(url_for("admin"))
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    UPDATE products
+                    SET category = :category,
+                        name = :name,
+                        sku = :sku,
+                        description = :description,
+                        price = :price,
+                        quantity = :quantity
+                    WHERE id = :id
+                """),
+                {
+                    "category": category,
+                    "name": name,
+                    "sku": sku,
+                    "description": description,
+                    "price": price,
+                    "quantity": quantity,
+                    "id": product_id,
+                },
+            )
+    except IntegrityError:
+        flash("That product name or SKU is already in use.", "danger")
+        return redirect(url_for("admin"))
+
+    flash("Product updated.", "success")
+    return redirect(url_for("admin"))
 
 
 import base64
