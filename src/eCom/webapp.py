@@ -40,7 +40,7 @@ def index():
     query = """
         SELECT id, category, name, sku, description, price, quantity, image
         FROM products
-        WHERE 1=1
+        WHERE quantity > 0
     """
 
     # If there is a category request, add sql category line
@@ -215,16 +215,3 @@ def checkout():
         
     session.pop("cart", None)
     return redirect(url_for("index"))
-# @app.route("/")
-# def homepage():
-#     return "Hello World!!"
-
-# @app.route("/hello/<personName>")
-# def hello(personName):
-#     return f"<h1> HELLO {personName} </h1> <p> <h2> cool </h2>"
-
-# @app.route("/helloPage/<personName>")
-# def helloPage(personName):
-#     return render_template("hello.html", personNameInTemplate = personName)
-
-# app.run (debug=True)
