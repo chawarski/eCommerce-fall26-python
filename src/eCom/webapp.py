@@ -333,10 +333,6 @@ def delete_product(product_id):
     return redirect(url_for("admin"))
 
 
-import base64
-import pandas as pd
-from flask import Flask, render_template, request, redirect, url_for, session
-
 # Make sure app.secret_key is set so Flask sessions work
 app.secret_key = "cart-secret-key"
 
