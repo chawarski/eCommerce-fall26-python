@@ -122,8 +122,7 @@ def createInventory() -> bool:
                     
                 image_path = (Path(__file__).resolve().parent / "images" / "products" / category_image)                  
                 with open(image_path, "rb") as image_file:
-                    image_data = image_file.read()
-                    row[6] = image_data
+                    row[6] = image_file.read()
                 
                 cursor.execute(sql, row)
                 print(f"Product inserted with ID: {cursor.lastrowid}")
