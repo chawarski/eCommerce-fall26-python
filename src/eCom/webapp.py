@@ -5,6 +5,7 @@ from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask, flash, render_template, request, redirect, url_for, session
+from flask import send_from_directory
 import pandas as pd
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +17,11 @@ import base64
 #USER = "root"
 
 app = Flask (__name__)
+
+@app.route("/images/<path:filename>")
+def product_images(filename):
+    return send_from_directory("images", filename)
+
 LOG_FILE = Path(__file__).resolve().parents[2] / "logs" / "product_deletions.log"
 LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
 
@@ -94,10 +100,13 @@ def index():
     # For every item we need to convert from the blob format in DB to a usable image
     for item in products:
         image = item["image"]
-        item["image"] = (
-            "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
-            if image else None
-        )
+
+        if isinstance(image, bytes) and image.startswith(b"/images/"):
+            item["image"] = image.decode("utf-8")
+        elif isinstance(image, bytes):
+            item["image"] = "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
+        else:
+            item["image"] = image or "/images/products/missing_image.jpg"
     return render_template("index.html", products=products, sort_by_price=sort_by_price, search_query=search_query, category=category)
     # add "Go to Cart" button
 
@@ -383,7 +392,13 @@ def cart():
 def add_to_cart(product_id):
     cart = session.get("cart", {})
     pid_str = str(product_id)
-    qty = int(request.form.get("quantity", 1))
+    try:
+        qty = int(request.form.get("quantity", 1))
+        if qty <= 0:
+            raise ValueError
+    except ValueError:
+        flash("Please enter a valid positive quantity.", "danger")
+        return redirect(url_for("cart"))
 
     cart[pid_str] = cart.get(pid_str, 0) + qty
     session["cart"] = cart
@@ -394,7 +409,13 @@ def add_to_cart(product_id):
 def update_cart(product_id):
     cart = session.get("cart", {})
     pid_str = str(product_id)
-    qty = int(request.form.get("quantity", 1))
+    try:
+        qty = int(request.form.get("quantity", 1))
+        if qty < 0:
+            raise ValueError
+    except ValueError:
+        flash("Please enter a valid quantity.", "danger")
+        return redirect(url_for("cart"))
 
     if qty > 0:
         cart[pid_str] = qty
@@ -429,6 +450,10 @@ def checkout():
             WHERE id IN ({placeholders})
         """
         df = pd.read_sql(query, con=engine, params=params)
+    
+        if len(df) != len(product_ids):
+            flash("One or more products are no longer available.", "danger")
+            return redirect(url_for("cart"))
 
         # Ensure cart keys match the integer type of df["id"]
         cart_counts = {int(pid): int(qty) for pid, qty in cart.items()}
@@ -437,7 +462,9 @@ def checkout():
         df["quantity"] = df["quantity"] - df["id"].map(cart_counts).fillna(0).astype(int)
 
         # Optional: Prevent negative inventory
-        df["quantity"] = df["quantity"].clip(lower=0)
+        if (df["quantity"] < 0).any():
+            flash("Insufficient stock to complete your purchase.", "danger")
+            return redirect(url_for("cart"))
 
         print(df)
 

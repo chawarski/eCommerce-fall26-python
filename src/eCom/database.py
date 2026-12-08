@@ -90,7 +90,7 @@ def createInventory() -> bool:
 
         with connection.cursor() as cursor:
             cursor.execute(f"USE `{DB_NAME}`;")
-            cursor.execute("TRUNCATE TABLE products;")  # need this for when there are changes made in product data
+            #cursor.execute("TRUNCATE TABLE products;")  # need this for when there are changes made in product data
             sql = """
                 INSERT INTO products (category, name, sku, description, price, quantity, image)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
