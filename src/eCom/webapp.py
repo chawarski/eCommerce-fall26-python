@@ -172,52 +172,91 @@ def remove_from_cart(product_id):
     session["cart"] = cart
     return redirect(url_for("cart"))
 
+def build_order(cart):
+    """Look up the cart items and work out totals and the new stock levels."""
+    cart_counts = {int(pid): int(qty) for pid, qty in cart.items()}
+    product_ids = list(cart_counts.keys())
+    placeholders = ", ".join([f"%(id_{i})s" for i in range(len(product_ids))])
+    params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
+    df = pd.read_sql(
+        f"SELECT id, name, sku, price, quantity FROM products WHERE id IN ({placeholders})",
+        con=engine,
+        params=params,
+    )
 
-@app.route("/checkout", methods=["POST"])
+    items = []
+    updates = []
+    subtotal = 0.0
+    for _, row in df.iterrows():
+        qty = cart_counts.get(int(row["id"]), 0)
+        line_total = float(row["price"]) * qty
+        subtotal += line_total
+        items.append({
+            "name": row["name"],
+            "sku": row["sku"],
+            "qty": qty,
+            "line_total": line_total,
+        })
+        updates.append({
+            "id": int(row["id"]),
+            "quantity": max(int(row["quantity"]) - qty, 0),
+        })
+
+    tax = subtotal * 0.06
+    return items, subtotal, tax, subtotal + tax, updates
+
+
+@app.route("/checkout", methods=["GET", "POST"])
 def checkout():
     cart = session.get("cart", {})
-    product_ids = [int(pid) for pid in cart.keys()]
-    product_ids = [1, 4, 9, 12]
+    if not cart:
+        return redirect(url_for("cart"))
+    items, subtotal, tax, total, _ = build_order(cart)
+    return render_template(
+        "checkout.html", items=items, subtotal=subtotal, tax=tax, total=total
+    )
 
-    if product_ids:
-        # Build placeholders like: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
-        placeholders = ", ".join([f"%(id_{i})s" for i in range(len(product_ids))])
-        params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
 
-        query = f"""
-            SELECT id, category, name, sku, description, price, quantity, image
-            FROM products
-            WHERE id IN ({placeholders})
-        """
-        df = pd.read_sql(query, con=engine, params=params)
+@app.route("/place-order", methods=["POST"])
+def place_order():
+    cart = session.get("cart", {})
+    if not cart:
+        return redirect(url_for("cart"))
 
-        # Ensure cart keys match the integer type of df["id"]
-        cart_counts = {int(pid): int(qty) for pid, qty in cart.items()}
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip()
+    address = request.form.get("address", "").strip()
+    if not (name and email and address):
+        return redirect(url_for("checkout"))
 
-        # Map each row's 'id' to its count in the cart (defaulting to 0 if not in cart)
-        df["quantity"] = df["quantity"] - df["id"].map(cart_counts).fillna(0).astype(int)
+    items, subtotal, tax, total, updates = build_order(cart)
 
-        # Optional: Prevent negative inventory
-        df["quantity"] = df["quantity"].clip(lower=0)
+    if updates:
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE products SET quantity = :quantity WHERE id = :id"),
+                updates,
+            )
 
-        print(df)
-
-        # Prepare the updated id and quantity pairs from your DataFrame
-        updates = [
-            {"id": int(row["id"]), "quantity": int(row["quantity"])}
-            for _, row in df.iterrows()
-        ]
-
-        if updates:
-            # engine.begin() automatically commits (saves) the transaction when finished
-            with engine.begin() as connection:
-                connection.execute(
-                    text("UPDATE products SET quantity = :quantity WHERE id = :id"),
-                    updates
-                )
-        
+    session["order"] = {
+        "customer": name,
+        "email": email,
+        "address": address,
+        "items": items,
+        "subtotal": subtotal,
+        "tax": tax,
+        "total": total,
+    }
     session.pop("cart", None)
-    return redirect(url_for("index"))
+    return redirect(url_for("order_confirmation"))
+
+
+@app.route("/order-confirmation")
+def order_confirmation():
+    order = session.get("order")
+    if not order:
+        return redirect(url_for("index"))
+    return render_template("confirmation.html", order=order)
 # @app.route("/")
 # def homepage():
 #     return "Hello World!!"

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Order Confirmed | TeamOne TechShop{% endblock %}
+
+{% block content %}
+  <div class="text-center my-4">
+    <h1>Thank you for your order!</h1>
+    <p class="text-muted">This is a demo store, so no payment was taken.</p>
+    <p>Order for {{ order["customer"] }} ({{ order["email"] }}), shipping to: {{ order["address"] }}</p>
+  </div>
+
+  <table class="table">
+    <thead>
+      <tr><th>Item</th><th>SKU</th><th>Qty</th><th class="text-end">Total</th></tr>
+    </thead>
+    <tbody>
+      {% for item in order["items"] %}
+        <tr>
+          <td>{{ item["name"] }}</td>
+          <td>{{ item["sku"] }}</td>
+          <td>{{ item["qty"] }}</td>
+          <td class="text-end">${{ "%.2f"|format(item["line_total"]) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><td colspan="3" class="text-end">Subtotal</td><td class="text-end">${{ "%.2f"|format(order["subtotal"]) }}</td></tr>
+      <tr><td colspan="3" class="text-end">Tax</td><td class="text-end">${{ "%.2f"|format(order["tax"]) }}</td></tr>
+      <tr><th colspan="3" class="text-end">Total</th><th class="text-end">${{ "%.2f"|format(order["total"]) }}</th></tr>
+    </tfoot>
+  </table>
+
+  <a href="{{ url_for('index') }}" class="btn btn-dark">Continue shopping</a>
+{% endblock %}

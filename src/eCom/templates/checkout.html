@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout | TeamOne TechShop{% endblock %}
+
+{% block content %}
+  <h1 class="mb-3">Checkout</h1>
+  <div class="alert alert-info">
+    Demo store: no payment is taken and no card details are needed.
+  </div>
+
+  <div class="row g-4">
+    <div class="col-md-6">
+      <h4>Shipping details</h4>
+      <form action="{{ url_for('place_order') }}" method="POST">
+        <div class="mb-3">
+          <label class="form-label" for="name">Full name</label>
+          <input class="form-control" id="name" name="name" maxlength="100" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control" id="email" name="email" type="email" maxlength="100" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="address">Shipping address</label>
+          <textarea class="form-control" id="address" name="address" rows="3" maxlength="300" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-dark w-100">Place order</button>
+      </form>
+    </div>
+
+    <div class="col-md-6">
+      <h4>Order summary</h4>
+      <table class="table">
+        {% for item in items %}
+          <tr>
+            <td>{{ item["name"] }} &times; {{ item["qty"] }}</td>
+            <td class="text-end">${{ "%.2f"|format(item["line_total"]) }}</td>
+          </tr>
+        {% endfor %}
+        <tr><td>Subtotal</td><td class="text-end">${{ "%.2f"|format(subtotal) }}</td></tr>
+        <tr><td>Tax</td><td class="text-end">${{ "%.2f"|format(tax) }}</td></tr>
+        <tr><th>Total</th><th class="text-end">${{ "%.2f"|format(total) }}</th></tr>
+      </table>
+      <a href="{{ url_for('cart') }}">Back to cart</a>
+    </div>
+  </div>
+{% endblock %}
