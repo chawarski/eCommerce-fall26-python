@@ -27,7 +27,7 @@
       </div>
     </nav>
 
-    <main class="container pb-5">
+    <main class="container pb-5" style="max-width: {% block main_max_width %}700px{% endblock %};">
       {% block content %}{% endblock %}
     </main>
   </body>
