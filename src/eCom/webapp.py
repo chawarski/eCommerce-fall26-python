@@ -108,7 +108,6 @@ def index():
         else:
             item["image"] = image or "/images/products/missing_image.jpg"
     return render_template("index.html", products=products, sort_by_price=sort_by_price, search_query=search_query, category=category)
-    # add "Go to Cart" button
 
 @app.route("/admin")
 def admin():
@@ -436,7 +435,7 @@ def checkout():
     product_ids = [int(pid) for pid in cart.keys()]
 
     if product_ids:
-        # Build placeholders like: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
+        # Build placeholders: %(id_0)s, %(id_1)s, %(id_2)s, %(id_3)s
         placeholders = ", ".join([f"%(id_{i})s" for i in range(len(product_ids))])
         params = {f"id_{i}": pid for i, pid in enumerate(product_ids)}
 
@@ -457,7 +456,7 @@ def checkout():
         # Map each row's 'id' to its count in the cart (defaulting to 0 if not in cart)
         df["quantity"] = df["quantity"] - df["id"].map(cart_counts).fillna(0).astype(int)
 
-        # Optional: Prevent negative inventory
+        # Prevent negative inventory
         if (df["quantity"] < 0).any():
             flash("Insufficient stock to complete your purchase.", "danger")
             return redirect(url_for("cart"))
